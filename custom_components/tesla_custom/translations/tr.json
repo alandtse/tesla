@@ -72,7 +72,7 @@
       "fields": {
         "scan_interval": {
           "name": "Aralık (saniye)",
-          "description": "Her sorgulama arasındaki saniye sayısı. Uyarlanabilir sorgulama için -1, manuel aralık için 1-3600 saniye girin."
+          "description": "Her sorgulama arasındaki saniye sayısı. Araca özel aralığı kaldırıp varsayılan aralığı kullanmak için -1, araca özel aralık için 1-3600 saniye girin."
         },
         "email": {
           "name": "E-posta adresi",
@@ -80,7 +80,7 @@
         },
         "vin": {
           "name": "Araç VIN'i",
-          "description": "Araç VIN'i (belirtilmezse varsayılan sorgulama aralığı güncellenir)"
+          "description": "Araç VIN'i (aracın sorgulama aralığını değiştirmek için gereklidir; belirtilmezse varsayılan sorgulama aralığı değişmez)"
         }
       }
     }
