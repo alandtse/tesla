@@ -1,17 +1,110 @@
 {
   "config": {
+    "abort": {
+      "already_configured": "Hesap zaten yapılandırılmış",
+      "reauth_successful": "Yeniden kimlik doğrulama başarılı oldu"
+    },
     "error": {
-      "already_configured": "Hesap zaten yap\u0131land\u0131r\u0131lm\u0131\u015f",
-      "cannot_connect": "Ba\u011flanma hatas\u0131",
-      "invalid_auth": "Ge\u00e7ersiz kimlik do\u011frulama"
+      "already_configured": "Hesap zaten yapılandırılmış",
+      "cannot_connect": "Bağlanma hatası",
+      "invalid_auth": "Geçersiz kimlik doğrulama"
     },
     "step": {
       "user": {
         "data": {
+          "api_proxy_enable": "Fleet API Proxy kullan",
           "password": "Parola",
           "username": "E-posta"
         },
-        "description": "L\u00fctfen bilgilerinizi giriniz."
+        "description": "Yeni araçlar bir API Proxy gerektirebilir. Bu sizin için geçerliyse\r\n önce Tesla HTTP Proxy'yi kurun. Lütfen bilgilerinizi giriniz.",
+        "title": "Tesla - Yapılandırma"
+      },
+      "credentials": {
+        "data": {
+          "mfa": "MFA Kodu (isteğe bağlı)",
+          "password": "Parola",
+          "username": "E-posta",
+          "token": "Yenileme Belirteci (Refresh Token)",
+          "include_vehicles": "Araçları Dahil Et",
+          "include_energysites": "Enerji Sistemlerini Dahil Et",
+          "api_proxy_url": "Proxy URL'si",
+          "api_proxy_cert": "Proxy SSL sertifikası",
+          "client_id": "Tesla geliştirici İstemci Kimliği"
+        },
+        "description": "iOS'ta 'Auth App for Tesla' ya da Android'de 'Tesla Tokens' kullanarak\r\n bir yenileme belirteci oluşturun ve aşağıya girin.\r\n Kurulum için araçlar uyandırılmaya zorlanır.",
+        "title": "Tesla - Yapılandırma"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "enable_wake_on_start": "Başlangıçta araçları uyanmaya zorla",
+          "scan_interval": "Sorgulamalar arası saniye",
+          "enable_teslamate": "Verileri MQTT ile TeslaMate'ten senkronize et"
+        }
+      }
+    }
+  },
+  "services": {
+    "api": {
+      "name": "API Komutu Çalıştır",
+      "description": "controller.api ile bir API komutu çalıştırın",
+      "fields": {
+        "email": {
+          "name": "E-posta adresi",
+          "description": "E-posta adresi (yalnızca bir hesap varsa isteğe bağlı)"
+        },
+        "command": {
+          "name": "Komut",
+          "description": "Çalıştırılacak komut. Örnekler: WAKE_UP, CLIMATE_ON, START_CHARGE"
+        },
+        "parameters": {
+          "name": "Parametreler",
+          "description": "Sözlük olarak parametreler. Uç nokta değişkenlerini değiştirmek için `path_vars` kullanın. Diğer parametreler doğrudan API denetleyicisine iletilir."
+        }
+      }
+    },
+    "polling_interval": {
+      "name": "Sorgulama Aralığını Ayarla",
+      "description": "Tesla API'si için sorgulama aralığını ayarlayın",
+      "fields": {
+        "scan_interval": {
+          "name": "Aralık (saniye)",
+          "description": "Her sorgulama arasındaki saniye sayısı. Araca özel aralığı kaldırıp varsayılan aralığı kullanmak için -1, araca özel aralık için 1-3600 saniye girin."
+        },
+        "email": {
+          "name": "E-posta adresi",
+          "description": "E-posta adresi (yalnızca bir hesap varsa isteğe bağlı)"
+        },
+        "vin": {
+          "name": "Araç VIN'i",
+          "description": "Araç VIN'i (aracın sorgulama aralığını değiştirmek için gereklidir; belirtilmezse varsayılan sorgulama aralığı değişmez)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "car_climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "bioweapon": "Biyolojik Silah Modu",
+              "off": "Normal"
+            }
+          },
+          "preset_mode": {
+            "state": {
+              "normal": "Normal",
+              "defrost": "Buz Çözme",
+              "keep": "Açık Tut",
+              "dog": "Köpek Modu",
+              "camp": "Kamp Modu"
+            }
+          }
+        }
       }
     }
   }
