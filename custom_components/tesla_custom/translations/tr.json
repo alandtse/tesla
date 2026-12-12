@@ -16,7 +16,7 @@
           "password": "Parola",
           "username": "E-posta"
         },
-        "description": "Lütfen bilgilerinizi giriniz.",
+        "description": "Yeni araçlar bir API Proxy gerektirebilir. Bu sizin için geçerliyse\r\n önce Tesla HTTP Proxy'yi kurun. Lütfen bilgilerinizi giriniz.",
         "title": "Tesla - Yapılandırma"
       },
       "credentials": {
