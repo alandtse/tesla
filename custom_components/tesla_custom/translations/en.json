@@ -70,7 +70,7 @@
       "fields": {
         "scan_interval": {
           "name": "Interval (seconds)",
-          "description": "Number of seconds between each poll. Use -1 for adaptive polling, or specify 1-3600 seconds for manual intervals."
+          "description": "Number of seconds between each poll. Use -1 to remove the VIN-specific interval and use the default interval, or specify 1-3600 seconds for a VIN-specific interval."
         },
         "email": {
           "name": "Email address",
@@ -78,7 +78,7 @@
         },
         "vin": {
           "name": "Vehicle VIN",
-          "description": "Vehicle VIN (if not provided then default polling interval will be updated)"
+          "description": "Vehicle VIN (required to change a vehicle's polling interval; if omitted, the default polling interval is not changed)"
         }
       }
     }
