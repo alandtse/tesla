@@ -1,5 +1,9 @@
 {
   "config": {
+    "abort": {
+      "already_configured": "La cuenta ya ha sido configurada",
+      "reauth_successful": "La reautenticaci\u00f3n se realiz\u00f3 correctamente"
+    },
     "error": {
       "already_configured": "La cuenta ya ha sido configurada",
       "cannot_connect": "No se pudo conectar",
@@ -8,10 +12,26 @@
     "step": {
       "user": {
         "data": {
+          "api_proxy_enable": "Usar el proxy de Fleet API",
           "password": "Contrase\u00f1a",
           "username": "Correo electr\u00f3nico"
         },
-        "description": "Por favor, introduzca su informaci\u00f3n.",
+        "description": "Es posible que los veh\u00edculos m\u00e1s recientes requieran un proxy de API. Si es su caso,\r\n instale primero Tesla HTTP Proxy.",
+        "title": "Tesla - Configuraci\u00f3n"
+      },
+      "credentials": {
+        "data": {
+          "mfa": "C\u00f3digo MFA (opcional)",
+          "password": "Contrase\u00f1a",
+          "username": "Correo electr\u00f3nico",
+          "token": "Token de actualizaci\u00f3n",
+          "include_vehicles": "Incluir veh\u00edculos",
+          "include_energysites": "Incluir instalaciones de energ\u00eda",
+          "api_proxy_url": "URL del proxy",
+          "api_proxy_cert": "Certificado SSL del proxy",
+          "client_id": "ID de cliente de desarrollador de Tesla"
+        },
+        "description": "Utilice 'Auth App for Tesla' en iOS o 'Tesla Tokens' en Android\n para crear un token de actualizaci\u00f3n e introd\u00fazcalo a continuaci\u00f3n.\n Los veh\u00edculos se activan de forma forzada para la configuraci\u00f3n.",
         "title": "Tesla - Configuraci\u00f3n"
       }
     }
@@ -21,7 +41,69 @@
       "init": {
         "data": {
           "enable_wake_on_start": "Forzar autom\u00f3viles despiertos al inicio",
-          "scan_interval": "Segundos entre escaneos"
+          "scan_interval": "Segundos entre escaneos",
+          "enable_teslamate": "Sincronizar datos de TeslaMate mediante MQTT"
+        }
+      }
+    }
+  },
+  "services": {
+    "api": {
+      "name": "Ejecutar comando de la API",
+      "description": "Ejecuta un comando de la API mediante controller.api",
+      "fields": {
+        "email": {
+          "name": "Direcci\u00f3n de correo electr\u00f3nico",
+          "description": "Direcci\u00f3n de correo electr\u00f3nico (opcional si solo hay una cuenta)"
+        },
+        "command": {
+          "name": "Comando",
+          "description": "Comando que se va a ejecutar. Ejemplos: WAKE_UP, CLIMATE_ON, START_CHARGE"
+        },
+        "parameters": {
+          "name": "Par\u00e1metros",
+          "description": "Par\u00e1metros en forma de diccionario. Utilice `path_vars` para reemplazar las variables del endpoint. Los dem\u00e1s par\u00e1metros se pasan directamente al controlador de la API."
+        }
+      }
+    },
+    "polling_interval": {
+      "name": "Establecer el intervalo de sondeo",
+      "description": "Establece el intervalo de sondeo de la API de Tesla",
+      "fields": {
+        "scan_interval": {
+          "name": "Intervalo (segundos)",
+          "description": "N\u00famero de segundos entre cada sondeo. Utilice -1 para eliminar el intervalo espec\u00edfico del VIN y usar el intervalo predeterminado, o indique entre 1 y 3600 segundos para un intervalo espec\u00edfico del VIN."
+        },
+        "email": {
+          "name": "Direcci\u00f3n de correo electr\u00f3nico",
+          "description": "Direcci\u00f3n de correo electr\u00f3nico (opcional si solo hay una cuenta)"
+        },
+        "vin": {
+          "name": "VIN del veh\u00edculo",
+          "description": "VIN del veh\u00edculo (necesario para cambiar el intervalo de sondeo de un veh\u00edculo; si se omite, el intervalo de sondeo predeterminado no cambia)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "car_climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "bioweapon": "Modo de defensa contra armas biol\u00f3gicas",
+              "off": "Normal"
+            }
+          },
+          "preset_mode": {
+            "state": {
+              "normal": "Normal",
+              "defrost": "Descongelar",
+              "keep": "Mantener encendido",
+              "dog": "Modo perro",
+              "camp": "Modo camping"
+            }
+          }
         }
       }
     }
