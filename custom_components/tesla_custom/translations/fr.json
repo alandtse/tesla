@@ -12,10 +12,26 @@
     "step": {
       "user": {
         "data": {
+          "api_proxy_enable": "Utiliser le proxy API Fleet",
           "password": "Mot de passe",
           "username": "Email"
         },
-        "description": "Veuillez saisir vos informations.",
+        "description": "Les v\u00e9hicules r\u00e9cents peuvent n\u00e9cessiter un proxy API. Si c'est\r\n votre cas, installez d'abord le Tesla HTTP Proxy.",
+        "title": "Tesla - Configuration"
+      },
+      "credentials": {
+        "data": {
+          "mfa": "Code MFA (facultatif)",
+          "password": "Mot de passe",
+          "username": "Email",
+          "token": "Jeton d'actualisation",
+          "include_vehicles": "Inclure les v\u00e9hicules",
+          "include_energysites": "Inclure les sites \u00e9nerg\u00e9tiques",
+          "api_proxy_url": "URL du proxy",
+          "api_proxy_cert": "Certificat SSL du proxy",
+          "client_id": "Client ID d\u00e9veloppeur Tesla"
+        },
+        "description": "Utilisez \u00ab Auth App for Tesla \u00bb sur iOS ou \u00ab Tesla Tokens \u00bb sur Android\r\n pour cr\u00e9er un jeton d'actualisation et saisissez-le ci-dessous.\r\n Les v\u00e9hicules sont r\u00e9veill\u00e9s de force pour la configuration.",
         "title": "Tesla - Configuration"
       }
     }
@@ -25,7 +41,69 @@
       "init": {
         "data": {
           "enable_wake_on_start": "Forcer les voitures \u00e0 se r\u00e9veiller au d\u00e9marrage",
-          "scan_interval": "Secondes entre les scans"
+          "scan_interval": "Secondes entre les scans",
+          "enable_teslamate": "Synchroniser les donn\u00e9es de TeslaMate via MQTT"
+        }
+      }
+    }
+  },
+  "services": {
+    "api": {
+      "name": "Ex\u00e9cuter une commande API",
+      "description": "Ex\u00e9cute une commande API \u00e0 l'aide de controller.api",
+      "fields": {
+        "email": {
+          "name": "Adresse e-mail",
+          "description": "Adresse e-mail (facultative s'il n'y a qu'un seul compte)"
+        },
+        "command": {
+          "name": "Commande",
+          "description": "Commande \u00e0 ex\u00e9cuter. Exemples : WAKE_UP, CLIMATE_ON, START_CHARGE"
+        },
+        "parameters": {
+          "name": "Param\u00e8tres",
+          "description": "Param\u00e8tres sous forme de dictionnaire. Utilisez `path_vars` pour remplacer les variables du point d'acc\u00e8s. Les autres param\u00e8tres sont transmis directement au contr\u00f4leur API."
+        }
+      }
+    },
+    "polling_interval": {
+      "name": "D\u00e9finir l'intervalle d'interrogation",
+      "description": "D\u00e9finit l'intervalle d'interrogation de l'API Tesla",
+      "fields": {
+        "scan_interval": {
+          "name": "Intervalle (secondes)",
+          "description": "Nombre de secondes entre chaque interrogation. Utilisez -1 pour supprimer l'intervalle propre au VIN et revenir \u00e0 l'intervalle par d\u00e9faut, ou indiquez de 1 \u00e0 3600 secondes pour un intervalle propre au VIN."
+        },
+        "email": {
+          "name": "Adresse e-mail",
+          "description": "Adresse e-mail (facultative s'il n'y a qu'un seul compte)"
+        },
+        "vin": {
+          "name": "VIN du v\u00e9hicule",
+          "description": "VIN du v\u00e9hicule (requis pour modifier l'intervalle d'interrogation d'un v\u00e9hicule ; s'il est omis, l'intervalle par d\u00e9faut n'est pas modifi\u00e9)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "car_climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "bioweapon": "Mode Bioweapon",
+              "off": "Normal"
+            }
+          },
+          "preset_mode": {
+            "state": {
+              "normal": "Normal",
+              "defrost": "D\u00e9givrage",
+              "keep": "Maintenir la climatisation",
+              "dog": "Mode chien",
+              "camp": "Mode camping"
+            }
+          }
         }
       }
     }
