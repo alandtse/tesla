@@ -1,7 +1,7 @@
 """Tests for the Tesla sensor device."""
 
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, PropertyMock
 
 from homeassistant.components.sensor import (
     DOMAIN as SENSOR_DOMAIN,
@@ -147,7 +147,9 @@ async def test_energy_sensors_missing_readings() -> None:
     energysite = MagicMock()
     energysite.energysite_id = 67890
     energysite.percentage_charged = None
-    energysite.energy_left = None
+    type(energysite).energy_left = PropertyMock(
+        side_effect=TypeError("energy_left is derived from percentage_charged")
+    )
     energysite.backup_reserve_percent = None
     energysite.battery_power = None
 
@@ -157,13 +159,12 @@ async def test_energy_sensors_missing_readings() -> None:
     assert battery.native_value is None
     assert remaining.native_value is None
     assert reserve.native_value is None
-    # The icons read the same missing values and must not raise either.
     assert battery.icon
     assert remaining.icon
     assert reserve.icon
 
     energysite.percentage_charged = 96.8
-    energysite.energy_left = 13068.4
+    type(energysite).energy_left = PropertyMock(return_value=13068.4)
     energysite.backup_reserve_percent = 20.0
     energysite.battery_power = -500
     assert battery.native_value == 97

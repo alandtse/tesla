@@ -56,13 +56,7 @@ ENERGY_RESET_THRESHOLD_RATIO = 0.9
 
 
 def _rounded_or_none(value) -> int | None:
-    """Round a numeric reading, or None when the site did not report one.
-
-    The energy API can leave percentage_charged, energy_left or
-    backup_reserve_percent out (or null) on a partial payload; rounding
-    that raised TypeError and took the sensor's state update with it,
-    where the power sensors already report unknown for the same payload.
-    """
+    """Round a finite numeric reading, or return None for anything else."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     if not math.isfinite(value):
@@ -524,6 +518,8 @@ class TeslaEnergyBatteryRemaining(TeslaEnergyEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         """Return battery energy remaining."""
+        if _rounded_or_none(self._energysite.percentage_charged) is None:
+            return None
         return _rounded_or_none(self._energysite.energy_left)
 
     @property
