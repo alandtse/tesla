@@ -34,6 +34,9 @@ from pytest import MonkeyPatch
 from custom_components.tesla_custom.sensor import (
     ENERGY_RESET_THRESHOLD_RATIO,
     TeslaCarChargerEnergy,
+    TeslaEnergyBackupReserve,
+    TeslaEnergyBattery,
+    TeslaEnergyBatteryRemaining,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -137,6 +140,35 @@ async def test_battery_remaining(hass: HomeAssistant) -> None:
     assert state.attributes.get(ATTR_DEVICE_CLASS) == SensorDeviceClass.ENERGY_STORAGE
     assert state.attributes.get(ATTR_STATE_CLASS) == SensorStateClass.MEASUREMENT
     assert state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) == UnitOfEnergy.WATT_HOUR
+
+
+async def test_energy_sensors_missing_readings() -> None:
+    """Tests energy sensors report unknown, not raise, on a partial payload."""
+    energysite = MagicMock()
+    energysite.energysite_id = 67890
+    energysite.percentage_charged = None
+    energysite.energy_left = None
+    energysite.backup_reserve_percent = None
+    energysite.battery_power = None
+
+    battery = TeslaEnergyBattery(energysite, MagicMock())
+    remaining = TeslaEnergyBatteryRemaining(energysite, MagicMock())
+    reserve = TeslaEnergyBackupReserve(energysite, MagicMock())
+    assert battery.native_value is None
+    assert remaining.native_value is None
+    assert reserve.native_value is None
+    # The icons read the same missing values and must not raise either.
+    assert battery.icon
+    assert remaining.icon
+    assert reserve.icon
+
+    energysite.percentage_charged = 96.8
+    energysite.energy_left = 13068.4
+    energysite.backup_reserve_percent = 20.0
+    energysite.battery_power = -500
+    assert battery.native_value == 97
+    assert remaining.native_value == 13068
+    assert reserve.native_value == 20
 
 
 async def test_backup_reserve(hass: HomeAssistant) -> None:

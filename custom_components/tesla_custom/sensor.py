@@ -55,6 +55,21 @@ TPMS_SENSOR_ATTR = {
 ENERGY_RESET_THRESHOLD_RATIO = 0.9
 
 
+def _rounded_or_none(value) -> int | None:
+    """Round a numeric reading, or None when the site did not report one.
+
+    The energy API can leave percentage_charged, energy_left or
+    backup_reserve_percent out (or null) on a partial payload; rounding
+    that raised TypeError and took the sensor's state update with it,
+    where the power sensors already report unknown for the same payload.
+    """
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value):
+        return None
+    return round(value)
+
+
 async def async_setup_entry(hass: HomeAssistant, config_entry, async_add_entities):
     """Set up the Tesla Sensors by config_entry."""
     entry_data = hass.data[DOMAIN][config_entry.entry_id]
@@ -479,14 +494,19 @@ class TeslaEnergyBattery(TeslaEnergyEntity, SensorEntity):
         return True
 
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return battery level."""
-        return round(self._energysite.percentage_charged)
+        return _rounded_or_none(self._energysite.percentage_charged)
 
     @property
     def icon(self):
         """Return icon for the battery."""
-        charging = self._energysite.battery_power < -100
+        power = self._energysite.battery_power
+        charging = (
+            isinstance(power, (int, float))
+            and not isinstance(power, bool)
+            and power < -100
+        )
 
         return icon_for_battery_level(
             battery_level=self.native_value, charging=charging
@@ -502,17 +522,23 @@ class TeslaEnergyBatteryRemaining(TeslaEnergyEntity, SensorEntity):
     _attr_native_unit_of_measurement = UnitOfEnergy.WATT_HOUR
 
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return battery energy remaining."""
-        return round(self._energysite.energy_left)
+        return _rounded_or_none(self._energysite.energy_left)
 
     @property
     def icon(self):
         """Return icon for the battery remaining."""
-        charging = self._energysite.battery_power < -100
+        power = self._energysite.battery_power
+        charging = (
+            isinstance(power, (int, float))
+            and not isinstance(power, bool)
+            and power < -100
+        )
 
         return icon_for_battery_level(
-            battery_level=self._energysite.percentage_charged, charging=charging
+            battery_level=_rounded_or_none(self._energysite.percentage_charged),
+            charging=charging,
         )
 
 
@@ -524,9 +550,9 @@ class TeslaEnergyBackupReserve(TeslaEnergyEntity, SensorEntity):
     _attr_native_unit_of_measurement = PERCENTAGE
 
     @property
-    def native_value(self) -> int:
+    def native_value(self) -> int | None:
         """Return backup reserve level."""
-        return round(self._energysite.backup_reserve_percent)
+        return _rounded_or_none(self._energysite.backup_reserve_percent)
 
     @property
     def icon(self):
