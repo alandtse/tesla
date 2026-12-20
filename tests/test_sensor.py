@@ -1,7 +1,7 @@
 """Tests for the Tesla sensor device."""
 
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, PropertyMock
 
 from homeassistant.components.sensor import (
     DOMAIN as SENSOR_DOMAIN,
@@ -34,6 +34,9 @@ from pytest import MonkeyPatch
 from custom_components.tesla_custom.sensor import (
     ENERGY_RESET_THRESHOLD_RATIO,
     TeslaCarChargerEnergy,
+    TeslaEnergyBackupReserve,
+    TeslaEnergyBattery,
+    TeslaEnergyBatteryRemaining,
 )
 
 pytestmark = pytest.mark.asyncio
@@ -137,6 +140,36 @@ async def test_battery_remaining(hass: HomeAssistant) -> None:
     assert state.attributes.get(ATTR_DEVICE_CLASS) == SensorDeviceClass.ENERGY_STORAGE
     assert state.attributes.get(ATTR_STATE_CLASS) == SensorStateClass.MEASUREMENT
     assert state.attributes.get(ATTR_UNIT_OF_MEASUREMENT) == UnitOfEnergy.WATT_HOUR
+
+
+async def test_energy_sensors_missing_readings() -> None:
+    """Tests energy sensors report unknown, not raise, on a partial payload."""
+    energysite = MagicMock()
+    energysite.energysite_id = 67890
+    energysite.percentage_charged = None
+    type(energysite).energy_left = PropertyMock(
+        side_effect=TypeError("energy_left is derived from percentage_charged")
+    )
+    energysite.backup_reserve_percent = None
+    energysite.battery_power = None
+
+    battery = TeslaEnergyBattery(energysite, MagicMock())
+    remaining = TeslaEnergyBatteryRemaining(energysite, MagicMock())
+    reserve = TeslaEnergyBackupReserve(energysite, MagicMock())
+    assert battery.native_value is None
+    assert remaining.native_value is None
+    assert reserve.native_value is None
+    assert battery.icon
+    assert remaining.icon
+    assert reserve.icon
+
+    energysite.percentage_charged = 96.8
+    type(energysite).energy_left = PropertyMock(return_value=13068.4)
+    energysite.backup_reserve_percent = 20.0
+    energysite.battery_power = -500
+    assert battery.native_value == 97
+    assert remaining.native_value == 13068
+    assert reserve.native_value == 20
 
 
 async def test_backup_reserve(hass: HomeAssistant) -> None:
