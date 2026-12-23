@@ -1,12 +1,11 @@
 """Test the Tesla config flow."""
 
-import asyncio
 from http import HTTPStatus
-import os
-from threading import Event
-from unittest.mock import Mock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from homeassistant import config_entries, data_entry_flow, setup
+from homeassistant import config_entries, setup
+from homeassistant.components.hassio import SupervisorError
 from homeassistant.const import (
     CONF_ACCESS_TOKEN,
     CONF_CLIENT_ID,
@@ -15,9 +14,11 @@ from homeassistant.const import (
     CONF_TOKEN,
     CONF_USERNAME,
 )
+import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from teslajsonpy.const import AUTH_DOMAIN
 from teslajsonpy.exceptions import IncompleteCredentials, TeslaException
+import voluptuous as vol
 
 from custom_components.tesla_custom.const import (
     ATTR_POLLING_POLICY_CONNECTED,
@@ -105,21 +106,33 @@ async def test_form(hass):
     assert len(mock_setup_entry.mock_calls) == 1
 
 
-async def test_form_with_proxy(hass, httpx_mock):
-    """Test we get the form if user chooses to use proxy."""
+def _schema_defaults(schema: vol.Schema) -> dict[str, object]:
+    """Return default values configured on a voluptuous schema."""
+    return {
+        key.schema: key.default()
+        for key in schema.schema
+        if key.default is not vol.UNDEFINED
+    }
 
-    os.environ["SUPERVISOR_TOKEN"] = "test-token"
-    httpx_mock.add_response(
-        url="http://supervisor/addons",
-        json={
-            "data": {
-                "addons": [{"name": "Tesla HTTP Proxy", "slug": "tesla_http_proxy"}]
-            }
-        },
-    )
-    httpx_mock.add_response(
-        url="http://supervisor/addons/tesla_http_proxy/info",
-        json={"data": {"hostname": "http-proxy", "options": {"client_id": "test"}}},
+
+def _make_supervisor_client(
+    addons: list[SimpleNamespace],
+    addon_info: SimpleNamespace | None = None,
+) -> MagicMock:
+    """Build a mock SupervisorClient with async addon methods."""
+    client = MagicMock()
+    client.addons.list = AsyncMock(return_value=addons)
+    client.addons.addon_info = AsyncMock(return_value=addon_info)
+    return client
+
+
+async def test_form_with_proxy(hass):
+    """Test we get the form if user chooses to use proxy."""
+    supervisor_client = _make_supervisor_client(
+        addons=[SimpleNamespace(name="Tesla HTTP Proxy", slug="tesla_http_proxy")],
+        addon_info=SimpleNamespace(
+            hostname="http-proxy", options={"client_id": "test"}
+        ),
     )
 
     await setup.async_setup_component(hass, "persistent_notification", {})
@@ -129,12 +142,29 @@ async def test_form_with_proxy(hass, httpx_mock):
     assert result["type"] == "form"
     assert result["step_id"] == "user"
 
-    result2 = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_API_PROXY_ENABLE: True}
-    )
-    await hass.async_block_till_done()
+    with (
+        patch(
+            "custom_components.tesla_custom.config_flow.is_hassio",
+            return_value=True,
+        ),
+        patch(
+            "custom_components.tesla_custom.config_flow.get_supervisor_client",
+            return_value=supervisor_client,
+        ),
+    ):
+        result2 = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_PROXY_ENABLE: True}
+        )
+        await hass.async_block_till_done()
+
     assert result2["type"] == "form"
     assert result2["step_id"] == "credentials"
+    supervisor_client.addons.list.assert_awaited_once_with()
+    supervisor_client.addons.addon_info.assert_awaited_once_with("tesla_http_proxy")
+    defaults = _schema_defaults(result2["data_schema"])
+    assert defaults[CONF_API_PROXY_URL] == "https://http-proxy"
+    assert defaults[CONF_API_PROXY_CERT] == "/share/tesla/selfsigned.pem"
+    assert defaults[CONF_CLIENT_ID] == "test"
 
     with (
         patch(
@@ -183,76 +213,118 @@ async def test_form_with_proxy(hass, httpx_mock):
     assert len(mock_setup_entry.mock_calls) == 1
 
 
-async def test_proxy_discovery_does_not_block_event_loop(hass, monkeypatch):
-    """Test Supervisor requests run outside the event loop."""
-    from custom_components.tesla_custom.config_flow import TeslaConfigFlow
+async def test_form_with_proxy_non_hassio(hass):
+    """Test proxy fields fall back to None when Supervisor is not running."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
 
-    monkeypatch.setenv("SUPERVISOR_TOKEN", "test-token")
-
-    async def async_add_executor_job(target, *args):
-        return await asyncio.get_running_loop().run_in_executor(None, target, *args)
-
-    monkeypatch.setattr(hass, "async_add_executor_job", async_add_executor_job)
-    request_started = [Event(), Event()]
-    event_loop_progress = [Event(), Event()]
-    responses = [
-        Mock(
-            json=Mock(
-                return_value={
-                    "data": {
-                        "addons": [
-                            {"name": "Tesla HTTP Proxy", "slug": "tesla_http_proxy"}
-                        ]
-                    }
-                }
-            )
+    with (
+        patch(
+            "custom_components.tesla_custom.config_flow.is_hassio",
+            return_value=False,
         ),
-        Mock(
-            json=Mock(
-                return_value={
-                    "data": {
-                        "hostname": "http-proxy",
-                        "options": {"client_id": "test"},
-                    }
-                }
-            )
+        patch(
+            "custom_components.tesla_custom.config_flow.get_supervisor_client"
+        ) as mock_get_client,
+    ):
+        result2 = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_PROXY_ENABLE: True}
+        )
+        await hass.async_block_till_done()
+
+    assert result2["type"] == "form"
+    assert result2["step_id"] == "credentials"
+    mock_get_client.assert_not_called()
+    defaults = _schema_defaults(result2["data_schema"])
+    assert defaults[CONF_API_PROXY_URL] is None
+    assert defaults[CONF_API_PROXY_CERT] is None
+    assert defaults[CONF_CLIENT_ID] is None
+
+
+async def test_form_with_proxy_addon_missing(hass):
+    """Test proxy fields fall back to None when the add-on is not installed."""
+    supervisor_client = _make_supervisor_client(
+        addons=[SimpleNamespace(name="Other Addon", slug="other_addon")]
+    )
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+
+    with (
+        patch(
+            "custom_components.tesla_custom.config_flow.is_hassio",
+            return_value=True,
         ),
-    ]
+        patch(
+            "custom_components.tesla_custom.config_flow.get_supervisor_client",
+            return_value=supervisor_client,
+        ),
+    ):
+        result2 = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_PROXY_ENABLE: True}
+        )
+        await hass.async_block_till_done()
 
-    request_count = 0
+    assert result2["type"] == "form"
+    assert result2["step_id"] == "credentials"
+    supervisor_client.addons.list.assert_awaited_once_with()
+    supervisor_client.addons.addon_info.assert_not_called()
+    defaults = _schema_defaults(result2["data_schema"])
+    assert defaults[CONF_API_PROXY_URL] is None
+    assert defaults[CONF_API_PROXY_CERT] is None
+    assert defaults[CONF_CLIENT_ID] is None
 
-    def blocking_get(*args, **kwargs):
-        nonlocal request_count
-        request_started[request_count].set()
-        assert event_loop_progress[request_count].wait(timeout=5)
-        request_count += 1
-        return responses.pop(0)
 
-    async def mark_event_loop_progress():
-        for index in range(len(request_started)):
-            while not request_started[index].is_set():
-                await asyncio.sleep(0.001)
-            event_loop_progress[index].set()
+@pytest.mark.parametrize(
+    "failure_stage",
+    ["get_client", "list_addons", "addon_info"],
+)
+async def test_form_with_proxy_supervisor_error(hass, failure_stage):
+    """Test proxy fields fall back to None when Supervisor errors or is unavailable."""
+    supervisor_client = _make_supervisor_client(
+        addons=[SimpleNamespace(name="Tesla HTTP Proxy", slug="tesla_http_proxy")]
+    )
+    if failure_stage == "list_addons":
+        supervisor_client.addons.list = AsyncMock(
+            side_effect=SupervisorError("list failed")
+        )
+    elif failure_stage == "addon_info":
+        supervisor_client.addons.addon_info = AsyncMock(
+            side_effect=SupervisorError("info failed")
+        )
 
-    flow = TeslaConfigFlow()
-    flow.hass = hass
-    progress_task = asyncio.create_task(mark_event_loop_progress())
-    try:
-        with patch(
-            "custom_components.tesla_custom.config_flow.httpx.get",
-            side_effect=blocking_get,
-        ) as mock_get:
-            schema = await flow._async_schema(api_proxy_enable=True)
-    finally:
-        progress_task.cancel()
-        try:
-            await progress_task
-        except asyncio.CancelledError:
-            pass
+    get_client_kwargs = (
+        {"side_effect": KeyError("hassio")}
+        if failure_stage == "get_client"
+        else {"return_value": supervisor_client}
+    )
 
-    assert schema is not None
-    assert mock_get.call_count == 2
-    assert all(event.is_set() for event in event_loop_progress)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+
+    with (
+        patch(
+            "custom_components.tesla_custom.config_flow.is_hassio",
+            return_value=True,
+        ),
+        patch(
+            "custom_components.tesla_custom.config_flow.get_supervisor_client",
+            **get_client_kwargs,
+        ),
+    ):
+        result2 = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {CONF_API_PROXY_ENABLE: True}
+        )
+        await hass.async_block_till_done()
+
+    assert result2["type"] == "form"
+    assert result2["step_id"] == "credentials"
+    defaults = _schema_defaults(result2["data_schema"])
+    assert defaults[CONF_API_PROXY_URL] is None
+    assert defaults[CONF_API_PROXY_CERT] is None
+    assert defaults[CONF_CLIENT_ID] is None
 
 
 async def test_form_invalid_auth(hass):
