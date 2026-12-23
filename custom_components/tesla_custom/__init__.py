@@ -498,23 +498,13 @@ class TeslaDataUpdateCoordinator(DataUpdateCoordinator):
                     update_vehicles=self.update_vehicles,
                 )
         except IncompleteCredentials:
-            if self.reload_lock.locked():
-                # Any of the coordinators can trigger a reload, but we only
-                # want to do it once. If the lock is already locked, we know
-                # another coordinator is already reloading.
-                _LOGGER.debug("Config entry is already being reloaded")
-                return
-            async with self.reload_lock:
-                await self.hass.config_entries.async_reload(self.config_entry.entry_id)
+            await self._async_schedule_reload()
         except KeyError as err:
             if not self.update_vehicles:
                 raise
-            if self.reload_lock.locked():
-                _LOGGER.debug("Config entry is already being reloaded")
-                return
-            _LOGGER.info("Reloading config entry after vehicle list changed")
-            async with self.reload_lock:
-                await self.hass.config_entries.async_reload(self.config_entry.entry_id)
+            if not self.reload_lock.locked():
+                _LOGGER.info("Reloading config entry after vehicle list changed")
+            await self._async_schedule_reload()
         except TeslaException as err:
             raise UpdateFailed(f"Error communicating with API: {err}") from err
         else:
@@ -525,6 +515,25 @@ class TeslaDataUpdateCoordinator(DataUpdateCoordinator):
                     > controller.update_interval
                 )
         return data
+
+    async def _async_schedule_reload(self) -> None:
+        """Schedule a reload of the config entry, once across coordinators.
+
+        This runs inside the coordinator's refresh, which is a background task
+        of the config entry. Unloading the entry cancels its background tasks,
+        so awaiting the reload here would cancel the reload part-way and leave
+        the entry stuck in ``unload_in_progress``. Schedule it instead.
+        """
+        if self.reload_lock.locked():
+            # Any of the coordinators can trigger a reload, but we only
+            # want to do it once. If the lock is already locked, we know
+            # another coordinator has already scheduled the reload.
+            _LOGGER.debug("Config entry is already being reloaded")
+            return
+        # The lock is not released: it belongs to the entry being reloaded,
+        # and setting the entry up again creates a new one.
+        await self.reload_lock.acquire()
+        self.hass.config_entries.async_schedule_reload(self.config_entry.entry_id)
 
     @callback
     def async_update_listeners_debounced(

@@ -1,25 +1,50 @@
 """Tests for the Tesla integration setup and device removal."""
 
 import asyncio
-from datetime import datetime
-from unittest.mock import AsyncMock, MagicMock
+from datetime import datetime, timedelta
+from unittest.mock import AsyncMock, MagicMock, patch
 
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.config_entries import ConfigEntry, ConfigEntryState
+from homeassistant.const import (
+    CONF_ACCESS_TOKEN,
+    CONF_CLIENT_ID,
+    CONF_DOMAIN,
+    CONF_TOKEN,
+    CONF_USERNAME,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 import pytest
+from pytest_homeassistant_custom_component.common import (
+    MockConfigEntry,
+    async_fire_time_changed,
+)
 from teslajsonpy.car import TeslaCar
+from teslajsonpy.const import AUTH_DOMAIN
 from teslajsonpy.energy import SolarPowerwallSite, SolarSite
+from teslajsonpy.exceptions import IncompleteCredentials
 
 from custom_components.tesla_custom import (
     TeslaDataUpdateCoordinator,
     async_remove_config_entry_device,
 )
 from custom_components.tesla_custom.base import device_identifier
-from custom_components.tesla_custom.const import DOMAIN
+from custom_components.tesla_custom.const import (
+    CONF_EXPIRATION,
+    DOMAIN,
+    MIN_SCAN_INTERVAL,
+)
 
-from .common import setup_platform
-from .const import TEST_USERNAME
+from .common import setup_mock_controller, setup_platform
+from .const import (
+    TEST_ACCESS_TOKEN,
+    TEST_CLIENT_ID,
+    TEST_TOKEN,
+    TEST_USERNAME,
+    TEST_VALID_EXPIRATION,
+)
 from .mock_data import car as car_mock_data, energysite as energysite_mock_data
 
 # Mock data ids used across the helpers below.
@@ -239,6 +264,7 @@ async def test_update_vehicles_key_error_reloads_entry(hass: HomeAssistant) -> N
     config_entry = _config_entry()
     controller = _controller_with_update_error(KeyError("VIN2"))
     hass.config_entries.async_reload = AsyncMock()
+    hass.config_entries.async_schedule_reload = MagicMock()
     coordinator = TeslaDataUpdateCoordinator(
         hass,
         config_entry=config_entry,
@@ -252,7 +278,35 @@ async def test_update_vehicles_key_error_reloads_entry(hass: HomeAssistant) -> N
     controller.update.assert_awaited_once_with(
         vins=set(), energy_site_ids=set(), update_vehicles=True
     )
-    hass.config_entries.async_reload.assert_awaited_once_with("test_entry")
+    hass.config_entries.async_schedule_reload.assert_called_once_with("test_entry")
+    hass.config_entries.async_reload.assert_not_awaited()
+
+
+async def test_incomplete_credentials_reloads_entry_once(
+    hass: HomeAssistant,
+) -> None:
+    """Coordinators sharing a lock schedule a single reload between them."""
+    config_entry = _config_entry()
+    controller = _controller_with_update_error(IncompleteCredentials(401))
+    hass.config_entries.async_reload = AsyncMock()
+    hass.config_entries.async_schedule_reload = MagicMock()
+    reload_lock = asyncio.Lock()
+    coordinators = [
+        TeslaDataUpdateCoordinator(
+            hass,
+            config_entry=config_entry,
+            controller=controller,
+            reload_lock=reload_lock,
+            **kwargs,
+        )
+        for kwargs in ({"vin": car_mock_data.VIN}, {"energy_site_id": 12345})
+    ]
+
+    for coordinator in coordinators:
+        assert await coordinator._async_update_data() is None
+
+    hass.config_entries.async_schedule_reload.assert_called_once_with("test_entry")
+    hass.config_entries.async_reload.assert_not_awaited()
 
 
 async def test_vehicle_key_error_is_not_swallowed(hass: HomeAssistant) -> None:
@@ -272,3 +326,67 @@ async def test_vehicle_key_error_is_not_swallowed(hass: HomeAssistant) -> None:
         await coordinator._async_update_data()
 
     hass.config_entries.async_reload.assert_not_awaited()
+
+
+async def test_scheduled_refresh_reload_does_not_hang_unload(
+    hass: HomeAssistant,
+) -> None:
+    """A reload triggered from a scheduled coordinator refresh must complete.
+
+    The coordinator's interval refresh runs as a background task of the config
+    entry. Unloading the entry cancels that task, so the refresh must not await
+    the reload of its own entry or the entry is left in UNLOAD_IN_PROGRESS.
+    """
+    mock_entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=TEST_USERNAME,
+        data={
+            CONF_USERNAME: TEST_USERNAME,
+            CONF_ACCESS_TOKEN: TEST_ACCESS_TOKEN,
+            CONF_TOKEN: TEST_TOKEN,
+            CONF_EXPIRATION: TEST_VALID_EXPIRATION,
+            CONF_DOMAIN: AUTH_DOMAIN,
+            CONF_CLIENT_ID: TEST_CLIENT_ID,
+        },
+    )
+    mock_entry.add_to_hass(hass)
+
+    raised = []
+
+    async def _update(*, vins, energy_site_ids, update_vehicles):
+        # Yield like a real API call so the refresh task is registered with
+        # the config entry before it fails.
+        await asyncio.sleep(0)
+        if update_vehicles and not raised:
+            raised.append(True)
+            raise KeyError("VIN2")
+        return True
+
+    with (
+        patch("custom_components.tesla_custom.PLATFORMS", ["sensor"]),
+        patch(
+            "custom_components.tesla_custom.TeslaAPI", autospec=True
+        ) as mock_controller,
+    ):
+        setup_mock_controller(mock_controller)
+        mock_controller.return_value.connect.return_value = {
+            "refresh_token": TEST_TOKEN,
+            "access_token": TEST_ACCESS_TOKEN,
+            "expiration": TEST_VALID_EXPIRATION,
+        }
+        mock_controller.return_value.is_token_refreshed.return_value = False
+        mock_controller.return_value.update.side_effect = _update
+        assert await async_setup_component(hass, DOMAIN, {})
+        await hass.async_block_till_done()
+        assert mock_entry.state is ConfigEntryState.LOADED
+        assert mock_controller.call_count == 1
+
+        async_fire_time_changed(
+            hass, dt_util.utcnow() + timedelta(seconds=MIN_SCAN_INTERVAL + 1)
+        )
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+        assert raised
+        # The entry was reloaded: unloaded, then set up with a new controller.
+        assert mock_entry.state is ConfigEntryState.LOADED
+        assert mock_controller.call_count == 2
