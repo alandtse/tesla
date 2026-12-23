@@ -1,12 +1,11 @@
 """Tesla Config Flow."""
 
-from functools import partial
 from http import HTTPStatus
 import logging
-import os
 import ssl
 
 from homeassistant import config_entries, core, exceptions
+from homeassistant.components.hassio import SupervisorError, get_supervisor_client
 from homeassistant.const import (
     CONF_ACCESS_TOKEN,
     CONF_CLIENT_ID,
@@ -17,6 +16,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.httpx_client import SERVER_SOFTWARE, USER_AGENT
 import httpx
 from teslajsonpy import Controller as TeslaAPI, TeslaException
@@ -147,43 +147,13 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             }
         )
 
-        api_proxy_cert = api_proxy_url = client_id = None
         if api_proxy_enable:
             # autofill fields if HTTP Proxy is running as addon
-            if "SUPERVISOR_TOKEN" in os.environ:
-                _LOGGER.debug("Running in supervised environment")
-                # find out if addon is running from normal repo or local
-                req = await self.hass.async_add_executor_job(
-                    partial(
-                        httpx.get,
-                        "http://supervisor/addons",
-                        headers={
-                            "Authorization": f"Bearer {os.environ['SUPERVISOR_TOKEN']}"
-                        },
-                    )
-                )
-                for addon in req.json()["data"]["addons"]:
-                    if addon["name"] == "Tesla HTTP Proxy":
-                        addon_slug = addon["slug"]
-                        break
-
-                try:
-                    # read Client ID from addon
-                    req = await self.hass.async_add_executor_job(
-                        partial(
-                            httpx.get,
-                            f"http://supervisor/addons/{addon_slug}/info",
-                            headers={
-                                "Authorization": f"Bearer {os.environ['SUPERVISOR_TOKEN']}"
-                            },
-                        )
-                    )
-                    client_id = req.json()["data"]["options"]["client_id"]
-                    api_proxy_url = "https://" + req.json()["data"]["hostname"]
-                    api_proxy_cert = "/share/tesla/selfsigned.pem"
-                    _LOGGER.debug("Found addon: %s", addon_slug)
-                except NameError:
-                    _LOGGER.warning("Unable to communicate with Tesla HTTP Proxy addon")
+            (
+                api_proxy_url,
+                api_proxy_cert,
+                client_id,
+            ) = await self._async_get_proxy_defaults()
 
             schema = schema.extend(
                 {
@@ -193,6 +163,41 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 }
             )
         return schema
+
+    async def _async_get_proxy_defaults(
+        self,
+    ) -> tuple[str | None, str | None, str | None]:
+        """Return proxy defaults from the Tesla HTTP Proxy add-on if available."""
+        if not is_hassio(self.hass):
+            return None, None, None
+
+        _LOGGER.debug("Running in supervised environment")
+        try:
+            supervisor_client = get_supervisor_client(self.hass)
+            addons = await supervisor_client.addons.list()
+            addon_slug = next(
+                (addon.slug for addon in addons if addon.name == "Tesla HTTP Proxy"),
+                None,
+            )
+            if addon_slug is None:
+                _LOGGER.debug("Tesla HTTP Proxy addon not found")
+                return None, None, None
+
+            addon_info = await supervisor_client.addons.addon_info(addon_slug)
+        except (SupervisorError, KeyError) as err:
+            _LOGGER.warning(
+                "Unable to communicate with Tesla HTTP Proxy addon: %s",
+                err,
+            )
+            return None, None, None
+
+        _LOGGER.debug("Found addon: %s", addon_slug)
+        client_id = (addon_info.options or {}).get("client_id")
+        api_proxy_url = (
+            f"https://{addon_info.hostname}" if addon_info.hostname else None
+        )
+        api_proxy_cert = "/share/tesla/selfsigned.pem"
+        return api_proxy_url, api_proxy_cert, client_id
 
     @callback
     def _async_entry_for_username(self, username):

@@ -12,10 +12,26 @@
     "step": {
       "user": {
         "data": {
+          "api_proxy_enable": "Usa il proxy di Fleet API",
           "password": "Password",
           "username": "E-mail"
         },
-        "description": "Si prega di inserire le tue informazioni.",
+        "description": "I veicoli pi\u00f9 recenti potrebbero richiedere un proxy API. Se \u00e8 il tuo caso,\r\n installa prima Tesla HTTP Proxy.",
+        "title": "Tesla - Configurazione"
+      },
+      "credentials": {
+        "data": {
+          "mfa": "Codice MFA (opzionale)",
+          "password": "Password",
+          "username": "E-mail",
+          "token": "Token di aggiornamento",
+          "include_vehicles": "Includi i veicoli",
+          "include_energysites": "Includi i siti energetici",
+          "api_proxy_url": "URL del proxy",
+          "api_proxy_cert": "Certificato SSL del proxy",
+          "client_id": "ID client per sviluppatori Tesla"
+        },
+        "description": "Usa 'Auth App for Tesla' su iOS o 'Tesla Tokens' su Android\r\n per creare un token di aggiornamento e inseriscilo qui sotto.\r\n Il risveglio dei veicoli viene forzato per la configurazione.",
         "title": "Tesla - Configurazione"
       }
     }
@@ -25,7 +41,69 @@
       "init": {
         "data": {
           "enable_wake_on_start": "Forza il risveglio delle auto all'avvio",
-          "scan_interval": "Secondi tra le scansioni"
+          "scan_interval": "Secondi tra le scansioni",
+          "enable_teslamate": "Sincronizza i dati da TeslaMate tramite MQTT"
+        }
+      }
+    }
+  },
+  "services": {
+    "api": {
+      "name": "Esegui comando API",
+      "description": "Esegue un comando API tramite controller.api",
+      "fields": {
+        "email": {
+          "name": "Indirizzo e-mail",
+          "description": "Indirizzo e-mail (opzionale se c'\u00e8 un solo account)"
+        },
+        "command": {
+          "name": "Comando",
+          "description": "Comando da eseguire. Esempi: WAKE_UP, CLIMATE_ON, START_CHARGE"
+        },
+        "parameters": {
+          "name": "Parametri",
+          "description": "Parametri sotto forma di dizionario. Usa `path_vars` per sostituire le variabili dell'endpoint. Gli altri parametri vengono passati direttamente al controller API."
+        }
+      }
+    },
+    "polling_interval": {
+      "name": "Imposta l'intervallo di scansione",
+      "description": "Imposta l'intervallo di scansione per l'API Tesla",
+      "fields": {
+        "scan_interval": {
+          "name": "Intervallo (secondi)",
+          "description": "Numero di secondi tra una scansione e l'altra. Usa -1 per rimuovere l'intervallo specifico del VIN e usare quello predefinito, oppure indica da 1 a 3600 secondi per un intervallo specifico del VIN."
+        },
+        "email": {
+          "name": "Indirizzo e-mail",
+          "description": "Indirizzo e-mail (opzionale se c'\u00e8 un solo account)"
+        },
+        "vin": {
+          "name": "VIN del veicolo",
+          "description": "VIN del veicolo (necessario per modificare l'intervallo di scansione di un veicolo; se omesso, l'intervallo di scansione predefinito non viene modificato)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "car_climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "bioweapon": "Modalit\u00e0 difesa da armi biologiche",
+              "off": "Normale"
+            }
+          },
+          "preset_mode": {
+            "state": {
+              "normal": "Normale",
+              "defrost": "Sbrinamento",
+              "keep": "Mantieni attivo",
+              "dog": "Modalit\u00e0 Cane",
+              "camp": "Modalit\u00e0 Campeggio"
+            }
+          }
         }
       }
     }
