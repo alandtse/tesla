@@ -76,16 +76,6 @@ class TeslaCarEntity(TeslaBaseEntity):
         self._last_update_success: bool | None = None
         self.last_update_time: float | None = None
 
-    @property
-    def _has_shift_state(self) -> bool:
-        """Return True if a shift state was received, even an empty one.
-
-        Tesla omits drive_state for a shared driver when the owner hides the
-        location, so an empty shift state does not mean parked in that case.
-        """
-        # pylint: disable-next=protected-access
-        return "shift_state" in self._car._vehicle_data.get("drive_state", {})
-
     @callback
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
