@@ -57,6 +57,8 @@ class TeslaCarParkingBrake(TeslaCarEntity, BinarySensorEntity):
     @property
     def is_on(self):
         """Return True if car shift state in park or None."""
+        if not self._has_shift_state:
+            return None
         # When car is parked and off, Tesla API reports shift_state None
         return self._car.shift_state == "P" or self._car.shift_state is None
 

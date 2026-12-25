@@ -1,5 +1,7 @@
 """Tests for the Tesla binary sensor."""
 
+from unittest.mock import MagicMock
+
 from homeassistant.components.binary_sensor import (
     DOMAIN as BINARY_SENSOR_DOMAIN,
     BinarySensorDeviceClass,
@@ -56,6 +58,23 @@ async def test_parking_brake(hass: HomeAssistant) -> None:
     assert state.state == STATE_ON
 
     assert state.attributes.get(ATTR_DEVICE_CLASS) is None
+
+
+async def test_parking_brake_without_drive_state() -> None:
+    """Tests the parking brake is unknown when no shift state was received."""
+    from custom_components.tesla_custom.binary_sensor import TeslaCarParkingBrake
+
+    car = MagicMock()
+    car.vin = car_mock_data.VIN
+    car.display_name = "My Model S"
+    car.shift_state = None
+    entity = TeslaCarParkingBrake(car, MagicMock())
+
+    car._vehicle_data = {}
+    assert entity.is_on is None
+
+    car._vehicle_data = {"drive_state": {"shift_state": None}}
+    assert entity.is_on is True
 
 
 async def test_charger_connection(hass: HomeAssistant) -> None:
