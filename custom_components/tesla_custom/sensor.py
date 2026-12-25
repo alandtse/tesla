@@ -306,6 +306,9 @@ class TeslaCarShiftState(TeslaCarEntity, SensorEntity):
     @property
     def native_value(self) -> str | None:
         """Return the shift state."""
+        if not self._has_shift_state:
+            return None
+
         value = self._car.shift_state
 
         # When car is parked and off, Tesla API reports shift_state None
