@@ -756,6 +756,11 @@ async def test_shift_state_unsupported_value_is_unknown() -> None:
     car.id = 1
     entity = TeslaCarShiftState(car, MagicMock())
 
+    car._vehicle_data = {}
+    car.shift_state = None
+    assert entity.native_value is None
+
+    car._vehicle_data = {"drive_state": {"shift_state": None}}
     for raw, expected in ((None, "P"), ("", "P"), ("D", "D"), ("X", None)):
         car.shift_state = raw
         assert entity.native_value == expected
