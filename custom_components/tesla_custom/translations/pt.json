@@ -1,5 +1,9 @@
 {
   "config": {
+    "abort": {
+      "already_configured": "A conta j\u00e1 est\u00e1 configurada",
+      "reauth_successful": "A reautentica\u00e7\u00e3o foi conclu\u00edda com sucesso"
+    },
     "error": {
       "already_configured": "Conta j\u00e1 configurada",
       "cannot_connect": "Falha na liga\u00e7\u00e3o",
@@ -8,8 +12,96 @@
     "step": {
       "user": {
         "data": {
+          "api_proxy_enable": "Usar o proxy da Fleet API"
+        },
+        "description": "Os ve\u00edculos mais recentes podem precisar de um proxy da API.  Se for o teu caso,\r\n instala primeiro o Tesla HTTP Proxy.",
+        "title": "Tesla - Configura\u00e7\u00e3o"
+      },
+      "credentials": {
+        "data": {
+          "mfa": "C\u00f3digo MFA (opcional)",
           "password": "Palavra-passe",
-          "username": "Endere\u00e7o de e-mail"
+          "username": "Endere\u00e7o de e-mail",
+          "token": "Token de atualiza\u00e7\u00e3o",
+          "include_vehicles": "Incluir ve\u00edculos",
+          "include_energysites": "Incluir instala\u00e7\u00f5es de energia",
+          "api_proxy_url": "URL do proxy",
+          "api_proxy_cert": "Certificado SSL do proxy",
+          "client_id": "Client ID de programador da Tesla"
+        },
+        "description": "Usa a app 'Auth App for Tesla' no iOS ou 'Tesla Tokens' no Android\r\n para criar um token de atualiza\u00e7\u00e3o e introduz-o abaixo.\r\n Os ve\u00edculos s\u00e3o acordados \u00e0 for\u00e7a durante a configura\u00e7\u00e3o.",
+        "title": "Tesla - Configura\u00e7\u00e3o"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "enable_wake_on_start": "Acordar os carros ao iniciar",
+          "scan_interval": "Segundos entre consultas",
+          "enable_teslamate": "Sincronizar dados do TeslaMate por MQTT"
+        }
+      }
+    }
+  },
+  "services": {
+    "api": {
+      "name": "Executar comando da API",
+      "description": "Executa um comando da API com controller.api",
+      "fields": {
+        "email": {
+          "name": "Endere\u00e7o de e-mail",
+          "description": "Endere\u00e7o de e-mail (opcional se s\u00f3 houver uma conta)"
+        },
+        "command": {
+          "name": "Comando",
+          "description": "Comando a executar. Exemplos: WAKE_UP, CLIMATE_ON, START_CHARGE"
+        },
+        "parameters": {
+          "name": "Par\u00e2metros",
+          "description": "Par\u00e2metros em forma de dicion\u00e1rio. Usa `path_vars` para substituir as vari\u00e1veis do endpoint. Os outros par\u00e2metros s\u00e3o passados diretamente ao controlador da API."
+        }
+      }
+    },
+    "polling_interval": {
+      "name": "Definir o intervalo de consulta",
+      "description": "Define o intervalo de consulta da API da Tesla",
+      "fields": {
+        "scan_interval": {
+          "name": "Intervalo (segundos)",
+          "description": "N\u00famero de segundos entre cada consulta. Usa -1 para remover o intervalo espec\u00edfico do VIN e usar o intervalo predefinido, ou indica 1-3600 segundos para um intervalo espec\u00edfico do VIN."
+        },
+        "email": {
+          "name": "Endere\u00e7o de e-mail",
+          "description": "Endere\u00e7o de e-mail (opcional se s\u00f3 houver uma conta)"
+        },
+        "vin": {
+          "name": "VIN do ve\u00edculo",
+          "description": "VIN do ve\u00edculo (obrigat\u00f3rio para mudar o intervalo de consulta de um ve\u00edculo; se for omitido, o intervalo de consulta predefinido n\u00e3o muda)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "car_climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "bioweapon": "Modo de defesa contra armas biol\u00f3gicas",
+              "off": "Normal"
+            }
+          },
+          "preset_mode": {
+            "state": {
+              "normal": "Normal",
+              "defrost": "Descongelar",
+              "keep": "Manter ligado",
+              "dog": "Modo c\u00e3o",
+              "camp": "Modo campismo"
+            }
+          }
         }
       }
     }
