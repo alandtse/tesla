@@ -4902,14 +4902,14 @@ tests = ["pytest", "pytest-cov"]
 
 [[package]]
 name = "teslajsonpy"
-version = "3.15.2"
+version = "3.15.3"
 description = "A library to work with Tesla API."
 optional = false
 python-versions = "<4.0,>=3.12"
 groups = ["main"]
 files = [
-    {file = "teslajsonpy-3.15.2-py3-none-any.whl", hash = "sha256:82e7360ff31e735b867dd52a40a5962135e3140193c5966d1ca6e962e06c6fbf"},
-    {file = "teslajsonpy-3.15.2.tar.gz", hash = "sha256:fcb2d846fc40e1417d7cb781f4b40abdfab42b050e2c459a0b2d7f7c249cfdbc"},
+    {file = "teslajsonpy-3.15.3-py3-none-any.whl", hash = "sha256:e368d6840447938e23fea061a4d3b896bbb7f9ea16a290f7bf402a7b8a24704e"},
+    {file = "teslajsonpy-3.15.3.tar.gz", hash = "sha256:b628dc41f259db368976adedc9a8fbe651ffacd3018694fdaa33238ec9233bef"},
 ]
 
 [package.dependencies]
@@ -5789,4 +5789,4 @@ ifaddr = ">=0.1.7"
 [metadata]
 lock-version = "2.1"
 python-versions = "^3.13.2"
-content-hash = "b0a6cfa149e0fcc1f62f4d22422dbf13626c7e8b088236b7e6f16feb6354f8f0"
+content-hash = "04bc31882c706b866a128c3a672961ed8d5817652d19b7b2634ad70e12cda74b"
