@@ -7,7 +7,7 @@ license = "Apache-2.0"
 package-mode = false
 
 [tool.poetry.dependencies]
-python = "^3.13.2"
+python = "^3.14.2"
 teslajsonpy = "3.15.3"
 async-timeout = ">=4.0.0"
 
@@ -15,6 +15,8 @@ async-timeout = ">=4.0.0"
 [tool.poetry.group.dev.dependencies]
 homeassistant = ">=2025.2.0"
 pytest-homeassistant-custom-component = ">=0.13.107"
+# The test plugin patches habluetooth.util.recover_adapter, which 10.0.0 removed
+habluetooth = "<10"
 bandit = ">=1.7.0"
 black = { version = ">=21.12b0", allow-prereleases = true }
 mypy = ">=0.812"
@@ -45,7 +47,9 @@ upload_to_vcs_release = false
 
 [tool.black]
 line-length = 88
-target-version = ['py313']
+# Users on older Home Assistant releases run this code on Python 3.12 and 3.13, so
+# keep them listed: py314 alone rewrites `except (A, B):` to 3.14-only syntax.
+target-version = ['py312', 'py313', 'py314']
 exclude = '''
 
 (
