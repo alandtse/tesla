@@ -217,8 +217,14 @@ async def test_remove_with_real_loaded_entry(
 
     device_registry = dr.async_get(hass)
 
+    entry_devices = dr.async_entries_for_config_entry(
+        device_registry, mock_entry.entry_id
+    )
+
     # The car must be registered and protected.
-    car_device = device_registry.async_get_device(identifiers={(DOMAIN, CAR_ID)})
+    car_device = next(
+        (d for d in entry_devices if (DOMAIN, CAR_ID) in d.identifiers), None
+    )
     assert car_device is not None
     assert await async_remove_config_entry_device(hass, mock_entry, car_device) is False
 
@@ -226,10 +232,6 @@ async def test_remove_with_real_loaded_entry(
     # must be protected. Which energy sites register depends on the platform
     # (e.g. binary_sensor only creates entities for battery sites), so enumerate
     # the registry rather than assuming a fixed set.
-    entry_devices = dr.async_entries_for_config_entry(
-        device_registry, mock_entry.entry_id
-    )
-    assert entry_devices
     for device in entry_devices:
         assert await async_remove_config_entry_device(hass, mock_entry, device) is False
 
