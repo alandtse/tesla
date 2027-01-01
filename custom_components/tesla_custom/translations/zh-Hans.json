@@ -1,0 +1,139 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "该账号已配置",
+      "reauth_successful": "重新认证成功",
+      "wrong_account": "登录的不是同一个 Tesla 账号，请使用原账号重新登录。"
+    },
+    "error": {
+      "already_configured": "该账号已配置",
+      "cannot_connect": "连接失败",
+      "invalid_auth": "认证无效",
+      "invalid_callback": "回调地址无效，请粘贴登录后的完整跳转网址。"
+    },
+    "step": {
+      "user": {
+        "title": "Tesla - 选择配置方式",
+        "description": "请选择连接 Tesla 账号的方式。较新款车辆如需发送控车指令，可能需要使用 Fleet API Proxy。",
+        "menu_options": {
+          "pkce_region": "OAuth2 PKCE（网页登录）",
+          "manual_token": "手动输入 Refresh Token",
+          "proxy_credentials": "Fleet API Proxy（搭配 Refresh Token）"
+        }
+      },
+      "pkce_region": {
+        "title": "Tesla - 选择服务区域",
+        "description": "请选择您的 Tesla 账号所属区域，以生成对应的登录链接。",
+        "data": {
+          "region": "服务区域"
+        }
+      },
+      "pkce_auth": {
+        "data": {
+          "callback_url": "登录后的跳转网址",
+          "include_vehicles": "包含车辆",
+          "include_energysites": "包含能源站点"
+        },
+        "description": "1. 在浏览器中打开以下链接并登录您的 Tesla 账号：\n{auth_url}\n\n2. 登录后会跳转到空白页或“Page Not Found”页面，属正常现象。\n\n3. 复制浏览器地址栏中的完整网址，粘贴到下方输入框。\n\n初始化设置时将唤醒车辆。",
+        "title": "Tesla - 登录账号"
+      },
+      "credentials": {
+        "data": {
+          "mfa": "MFA 验证码（可选）",
+          "password": "密码",
+          "username": "邮箱",
+          "token": "Refresh Token",
+          "domain": "认证域名",
+          "include_vehicles": "包含车辆",
+          "include_energysites": "包含能源站点",
+          "api_proxy_url": "Proxy URL",
+          "api_proxy_cert": "Proxy SSL 证书路径",
+          "client_id": "Tesla 开发者 Client ID"
+        },
+        "description": "可使用 iOS 上的“Auth App for Tesla”或 Android 上的“Tesla Tokens”生成 Refresh Token 并填写在下方。\n初始化设置时将唤醒车辆。",
+        "title": "Tesla - 配置"
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "global": "全球（海外）",
+        "cn": "中国大陆"
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "enable_wake_on_start": "启动时强制唤醒车辆",
+          "scan_interval": "轮询间隔（秒）",
+          "enable_teslamate": "通过 MQTT 从 TeslaMate 同步数据"
+        }
+      }
+    }
+  },
+  "services": {
+    "api": {
+      "name": "运行 API 命令",
+      "description": "通过 controller.api 运行 API 命令",
+      "fields": {
+        "email": {
+          "name": "邮箱地址",
+          "description": "邮箱地址（仅有一个账号时可选）"
+        },
+        "command": {
+          "name": "命令",
+          "description": "要执行的命令，例如：WAKE_UP、CLIMATE_ON、START_CHARGE"
+        },
+        "parameters": {
+          "name": "参数",
+          "description": "字典格式参数。使用 `path_vars` 替换路径变量，其余参数直接传递给 API 控制器。"
+        }
+      }
+    },
+    "polling_interval": {
+      "name": "设置轮询间隔",
+      "description": "设置 Tesla API 的轮询间隔",
+      "fields": {
+        "scan_interval": {
+          "name": "间隔（秒）",
+          "description": "每次轮询的间隔秒数。设为 -1 可移除单车自定义间隔并恢复默认间隔，或指定 1-3600 秒。"
+        },
+        "email": {
+          "name": "邮箱地址",
+          "description": "邮箱地址（仅有一个账号时可选）"
+        },
+        "vin": {
+          "name": "车辆 VIN",
+          "description": "车辆 VIN（修改指定车辆轮询间隔时必填；省略时不会修改默认轮询间隔）"
+        }
+      }
+    }
+  },
+  "entity": {
+    "climate": {
+      "car_climate": {
+        "state_attributes": {
+          "fan_mode": {
+            "state": {
+              "bioweapon": "生化防御模式",
+              "off": "正常"
+            }
+          },
+          "preset_mode": {
+            "state": {
+              "normal": "正常",
+              "defrost": "除霜",
+              "keep": "保持",
+              "dog": "宠物模式",
+              "camp": "露营模式"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+

@@ -48,3 +48,18 @@ SERVICE_SCAN_INTERVAL = "polling_interval"
 
 TESLAMATE_STORAGE_VERSION = 1
 TESLAMATE_STORAGE_KEY = f"{DOMAIN}_teslamate"
+
+CONF_REGION = "region"
+CONF_CALLBACK_URL = "callback_url"
+
+REGION_GLOBAL = "global"
+REGION_CN = "cn"
+DEFAULT_REGION = REGION_GLOBAL
+
+AUTH_DOMAIN_GLOBAL = "https://auth.tesla.com"
+AUTH_DOMAIN_CN = "https://auth.tesla.cn"
+
+OAUTH_CLIENT_ID = "ownerapi"
+OAUTH_REDIRECT_URI = "https://auth.tesla.com/void/callback"
+OAUTH_SCOPE = "openid email offline_access"
+DEFAULT_TOKEN_TTL_SECONDS = 28800
