@@ -975,8 +975,10 @@ async def test_form_reauth_proxy_preserves_settings(hass):
     entry.add_to_hass(hass)
 
     with patch(
-        "custom_components.tesla_custom.config_flow.get_supervisor_client"
-    ) as mock_supervisor:
+        "custom_components.tesla_custom.config_flow.TeslaConfigFlow."
+        "_async_get_proxy_defaults",
+        new_callable=AsyncMock,
+    ) as mock_proxy_defaults:
         result = await hass.config_entries.flow.async_init(
             DOMAIN,
             context={"source": config_entries.SOURCE_REAUTH, "entry_id": entry.entry_id},
@@ -984,7 +986,7 @@ async def test_form_reauth_proxy_preserves_settings(hass):
         )
         await hass.async_block_till_done()
 
-    mock_supervisor.assert_not_called()
+    mock_proxy_defaults.assert_not_awaited()
     assert result["type"] == "form"
     assert result["step_id"] == "credentials"
     defaults = _schema_defaults(result["data_schema"])
@@ -1110,3 +1112,69 @@ async def test_form_oauth_pkce_validate_cannot_connect_retries_without_reexchang
     assert result_ok["data"][CONF_TOKEN] == TEST_TOKEN
     assert result_ok["data"][CONF_ACCESS_TOKEN] == TEST_ACCESS_TOKEN
     assert result_ok["data"][CONF_CLIENT_ID] == OAUTH_CLIENT_ID
+
+
+async def test_form_reauth_credentials_updates_target_entry_when_case_differs(hass):
+    """Test credential reauth updates the target entry when emails differ only by case."""
+    first_entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="User@example.com",
+        data={
+            CONF_USERNAME: "User@example.com",
+            CONF_TOKEN: "first-token",
+            CONF_DOMAIN: AUTH_DOMAIN,
+        },
+        options=None,
+    )
+    second_entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="user@example.com",
+        data={
+            CONF_USERNAME: "user@example.com",
+            CONF_TOKEN: "second-token",
+            CONF_DOMAIN: AUTH_DOMAIN,
+        },
+        options=None,
+    )
+    first_entry.add_to_hass(hass)
+    second_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_REAUTH,
+            "entry_id": second_entry.entry_id,
+        },
+        data={CONF_USERNAME: "user@example.com"},
+    )
+    await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "manual_token"}
+    )
+
+    mock_reload = AsyncMock()
+    with (
+        patch(
+            "custom_components.tesla_custom.config_flow.TeslaAPI.connect",
+            return_value={
+                "refresh_token": "updated-second-token",
+                CONF_ACCESS_TOKEN: "updated-second-access-token",
+                CONF_EXPIRATION: TEST_VALID_EXPIRATION,
+            },
+        ),
+        patch.object(hass.config_entries, "async_reload", mock_reload),
+    ):
+        result_done = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_USERNAME: "user@example.com",
+                CONF_TOKEN: "updated-second-token",
+                CONF_DOMAIN: AUTH_DOMAIN,
+            },
+        )
+        await hass.async_block_till_done()
+
+    assert result_done["type"] == "abort"
+    assert result_done["reason"] == "reauth_successful"
+    assert first_entry.data[CONF_TOKEN] == "first-token"
+    assert second_entry.data[CONF_TOKEN] == "updated-second-token"
+    mock_reload.assert_awaited_once_with(second_entry.entry_id)

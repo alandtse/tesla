@@ -304,7 +304,11 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
-            existing_entry = self._async_entry_for_username(user_input[CONF_USERNAME])
+            existing_entry = (
+                self._reauth_entry
+                if self.reauth and self._reauth_entry is not None
+                else self._async_entry_for_username(user_input[CONF_USERNAME])
+            )
             if existing_entry and not self.reauth:
                 return self.async_abort(reason="already_configured")
 
@@ -461,14 +465,20 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     @callback
     def _async_entry_for_username(self, username):
-        """Find an existing entry for a username."""
-        for entry in self._async_current_entries():
-            entry_username = entry.data.get(CONF_USERNAME)
-            if isinstance(entry_username, str) and isinstance(username, str):
-                if entry_username.lower() == username.lower():
-                    return entry
-            elif entry_username == username:
+        """Find an existing entry for a username, preferring an exact match."""
+        entries = self._async_current_entries()
+        for entry in entries:
+            if entry.data.get(CONF_USERNAME) == username:
                 return entry
+        if isinstance(username, str):
+            username_lower = username.lower()
+            for entry in entries:
+                entry_username = entry.data.get(CONF_USERNAME)
+                if (
+                    isinstance(entry_username, str)
+                    and entry_username.lower() == username_lower
+                ):
+                    return entry
         return None
 
 
