@@ -957,3 +957,160 @@ async def test_form_oauth_pkce_reauth_wrong_account(hass):
 
     assert result3["type"] == "abort"
     assert result3["reason"] == "wrong_account"
+
+
+async def test_form_reauth_proxy_preserves_settings(hass):
+    """Test proxy reauth skips the menu and preserves existing proxy settings."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=TEST_USERNAME,
+        data={
+            CONF_USERNAME: TEST_USERNAME,
+            CONF_TOKEN: TEST_TOKEN,
+            CONF_DOMAIN: AUTH_DOMAIN_CN,
+            CONF_INCLUDE_VEHICLES: True,
+            CONF_INCLUDE_ENERGYSITES: False,
+            CONF_API_PROXY_URL: TEST_API_PROXY_URL,
+            CONF_API_PROXY_CERT: TEST_API_PROXY_CERT,
+            CONF_CLIENT_ID: TEST_CLIENT_ID,
+        },
+        options=None,
+    )
+    entry.add_to_hass(hass)
+
+    with patch(
+        "custom_components.tesla_custom.config_flow.get_supervisor_client"
+    ) as mock_supervisor:
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_REAUTH, "entry_id": entry.entry_id},
+            data={CONF_USERNAME: TEST_USERNAME},
+        )
+        await hass.async_block_till_done()
+
+    mock_supervisor.assert_not_called()
+    assert result["type"] == "form"
+    assert result["step_id"] == "credentials"
+    defaults = _schema_defaults(result["data_schema"])
+    assert defaults[CONF_DOMAIN] == AUTH_DOMAIN_CN
+    assert defaults[CONF_INCLUDE_VEHICLES] is True
+    assert defaults[CONF_INCLUDE_ENERGYSITES] is False
+    assert defaults[CONF_API_PROXY_URL] == TEST_API_PROXY_URL
+    assert defaults[CONF_API_PROXY_CERT] == TEST_API_PROXY_CERT
+    assert defaults[CONF_CLIENT_ID] == TEST_CLIENT_ID
+
+    with (
+        patch(
+            "custom_components.tesla_custom.config_flow.TeslaAPI.connect",
+            return_value={
+                "refresh_token": "new-proxy-refresh-token",
+                CONF_ACCESS_TOKEN: "new-proxy-access-token",
+                CONF_EXPIRATION: TEST_VALID_EXPIRATION,
+            },
+        ),
+        patch.object(hass.config_entries, "async_reload", AsyncMock()),
+    ):
+        result2 = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_USERNAME: TEST_USERNAME,
+                CONF_TOKEN: "new-proxy-refresh-token",
+                CONF_DOMAIN: AUTH_DOMAIN_CN,
+                CONF_INCLUDE_VEHICLES: True,
+                CONF_INCLUDE_ENERGYSITES: False,
+                CONF_API_PROXY_URL: TEST_API_PROXY_URL,
+                CONF_API_PROXY_CERT: TEST_API_PROXY_CERT,
+                CONF_CLIENT_ID: TEST_CLIENT_ID,
+            },
+        )
+        await hass.async_block_till_done()
+
+    assert result2["type"] == "abort"
+    assert result2["reason"] == "reauth_successful"
+    assert entry.data[CONF_TOKEN] == "new-proxy-refresh-token"
+    assert entry.data[CONF_ACCESS_TOKEN] == "new-proxy-access-token"
+    assert entry.data[CONF_DOMAIN] == AUTH_DOMAIN_CN
+    assert entry.data[CONF_API_PROXY_URL] == TEST_API_PROXY_URL
+    assert entry.data[CONF_API_PROXY_CERT] == TEST_API_PROXY_CERT
+    assert entry.data[CONF_CLIENT_ID] == TEST_CLIENT_ID
+
+
+async def test_form_oauth_pkce_validate_cannot_connect_retries_without_reexchange(hass):
+    """Test PKCE reuses exchanged tokens after a transient validation failure."""
+    await setup.async_setup_component(hass, "persistent_notification", {})
+    callback_url = f"{OAUTH_REDIRECT_URI}?code=single-use-code"
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "pkce_region"}
+    )
+    result_pkce = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_REGION: REGION_GLOBAL}
+    )
+    initial_auth_url = result_pkce["description_placeholders"]["auth_url"]
+
+    with (
+        patch(
+            "custom_components.tesla_custom.config_flow.async_exchange_oauth_code",
+            return_value={
+                CONF_ACCESS_TOKEN: TEST_ACCESS_TOKEN,
+                "refresh_token": TEST_TOKEN,
+                CONF_EXPIRATION: TEST_VALID_EXPIRATION,
+                "email": TEST_USERNAME,
+                "account_id": "test-account-id",
+            },
+        ) as mock_exchange,
+        patch(
+            "custom_components.tesla_custom.config_flow.TeslaAPI.connect",
+            side_effect=TeslaException(code=HTTPStatus.BAD_GATEWAY),
+        ),
+    ):
+        result_retry = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_CALLBACK_URL: callback_url,
+                CONF_INCLUDE_VEHICLES: True,
+                CONF_INCLUDE_ENERGYSITES: True,
+            },
+        )
+
+    assert mock_exchange.await_count == 1
+    assert result_retry["type"] == "form"
+    assert result_retry["errors"] == {"base": "cannot_connect"}
+    assert result_retry["description_placeholders"]["auth_url"] == initial_auth_url
+    defaults = _schema_defaults(result_retry["data_schema"])
+    assert defaults[CONF_CALLBACK_URL] == callback_url
+
+    with (
+        patch(
+            "custom_components.tesla_custom.config_flow.async_exchange_oauth_code",
+        ) as mock_exchange_retry,
+        patch(
+            "custom_components.tesla_custom.config_flow.TeslaAPI.connect",
+            return_value={
+                "refresh_token": TEST_TOKEN,
+                CONF_ACCESS_TOKEN: TEST_ACCESS_TOKEN,
+                CONF_EXPIRATION: TEST_VALID_EXPIRATION,
+            },
+        ),
+        patch("custom_components.tesla_custom.async_setup", return_value=True),
+        patch("custom_components.tesla_custom.async_setup_entry", return_value=True),
+    ):
+        result_ok = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_CALLBACK_URL: callback_url,
+                CONF_INCLUDE_VEHICLES: True,
+                CONF_INCLUDE_ENERGYSITES: True,
+            },
+        )
+        await hass.async_block_till_done()
+
+    mock_exchange_retry.assert_not_awaited()
+    assert result_ok["type"] == "create_entry"
+    assert result_ok["title"] == TEST_USERNAME
+    assert result_ok["data"][CONF_TOKEN] == TEST_TOKEN
+    assert result_ok["data"][CONF_ACCESS_TOKEN] == TEST_ACCESS_TOKEN
+    assert result_ok["data"][CONF_CLIENT_ID] == OAUTH_CLIENT_ID

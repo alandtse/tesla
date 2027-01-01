@@ -3,6 +3,7 @@
 from http import HTTPStatus
 import logging
 import ssl
+from typing import Any
 
 from homeassistant import config_entries, core, exceptions
 from homeassistant.components.hassio import SupervisorError, get_supervisor_client
@@ -97,6 +98,15 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self._reauth_entry: config_entries.ConfigEntry | None = None
         self._code_verifier: str = ""
         self._auth_url: str = ""
+        self._pkce_code: str = ""
+        self._pkce_token_bundle: dict[str, Any] | None = None
+
+    def _reset_pkce_state(self) -> None:
+        """Clear PKCE challenge and cached token exchange state."""
+        self._code_verifier = ""
+        self._auth_url = ""
+        self._pkce_code = ""
+        self._pkce_token_bundle = None
 
     async def async_step_import(self, import_config):
         """Import a config entry from configuration.yaml."""
@@ -114,8 +124,7 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         self.use_proxy = False
         if user_input is not None:
             self.region = user_input[CONF_REGION]
-            self._code_verifier = ""
-            self._auth_url = ""
+            self._reset_pkce_state()
             return await self.async_step_pkce_auth()
 
         return self.async_show_form(
@@ -170,27 +179,34 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_callback"
             else:
                 token_bundle = None
-                tesla_ssl_context = await self.hass.async_add_executor_job(
-                    create_tesla_ssl_context
-                )
-                async with httpx.AsyncClient(
-                    headers={USER_AGENT: SERVER_SOFTWARE},
-                    timeout=60,
-                    verify=tesla_ssl_context,
-                ) as async_client:
-                    try:
-                        token_bundle = await async_exchange_oauth_code(
-                            async_client,
-                            auth_domain,
-                            code,
-                            self._code_verifier,
-                        )
-                    except TeslaOAuthAuthError:
-                        errors["base"] = "invalid_auth"
-                        self._code_verifier = ""
-                        self._auth_url = ""
-                    except TeslaOAuthConnectionError:
-                        errors["base"] = "cannot_connect"
+                if self._pkce_token_bundle is not None and self._pkce_code == code:
+                    token_bundle = self._pkce_token_bundle
+                else:
+                    self._pkce_code = ""
+                    self._pkce_token_bundle = None
+                    tesla_ssl_context = await self.hass.async_add_executor_job(
+                        create_tesla_ssl_context
+                    )
+                    async with httpx.AsyncClient(
+                        headers={USER_AGENT: SERVER_SOFTWARE},
+                        timeout=60,
+                        verify=tesla_ssl_context,
+                    ) as async_client:
+                        try:
+                            token_bundle = await async_exchange_oauth_code(
+                                async_client,
+                                auth_domain,
+                                code,
+                                self._code_verifier,
+                            )
+                        except TeslaOAuthAuthError:
+                            errors["base"] = "invalid_auth"
+                            self._reset_pkce_state()
+                        except TeslaOAuthConnectionError:
+                            errors["base"] = "cannot_connect"
+                        else:
+                            self._pkce_code = code
+                            self._pkce_token_bundle = token_bundle
 
                 if token_bundle is not None:
                     token_email = token_bundle.get("email") or ""
@@ -204,6 +220,8 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             and token_email
                             and token_email.lower() != self.username.lower()
                         ):
+                            self._pkce_code = ""
+                            self._pkce_token_bundle = None
                             return self.async_abort(reason="wrong_account")
                         username = self.username or token_email or account_id
                         existing_entry = (
@@ -214,11 +232,12 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         username = token_email or account_id
                         if not username:
                             errors["base"] = "invalid_auth"
-                            self._code_verifier = ""
-                            self._auth_url = ""
+                            self._reset_pkce_state()
                         else:
                             existing_entry = self._async_entry_for_username(username)
                             if existing_entry:
+                                self._pkce_code = ""
+                                self._pkce_token_bundle = None
                                 return self.async_abort(reason="already_configured")
 
                     if not errors:
@@ -241,10 +260,11 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             errors["base"] = "cannot_connect"
                         except InvalidAuth:
                             errors["base"] = "invalid_auth"
-                            self._code_verifier = ""
-                            self._auth_url = ""
+                            self._reset_pkce_state()
 
                         if not errors:
+                            self._pkce_code = ""
+                            self._pkce_token_bundle = None
                             if existing_entry:
                                 self.hass.config_entries.async_update_entry(
                                     existing_entry, data=info
@@ -259,11 +279,16 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                             )
 
         self._ensure_pkce_challenge(auth_domain)
+        callback_key = (
+            vol.Required(CONF_CALLBACK_URL, default=user_input[CONF_CALLBACK_URL])
+            if user_input is not None and self._pkce_token_bundle is not None
+            else vol.Required(CONF_CALLBACK_URL)
+        )
         return self.async_show_form(
             step_id="pkce_auth",
             data_schema=vol.Schema(
                 {
-                    vol.Required(CONF_CALLBACK_URL): str,
+                    callback_key: str,
                     vol.Required(
                         CONF_INCLUDE_VEHICLES, default=default_include_vehicles
                     ): bool,
@@ -327,6 +352,7 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             )
             if self._reauth_entry.data.get(CONF_API_PROXY_URL):
                 self.use_proxy = True
+                return await self.async_step_credentials()
         return await self.async_step_user()
 
     @staticmethod
@@ -337,10 +363,13 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     async def _async_schema(self, api_proxy_enable: bool):
         """Fetch schema with defaults."""
-        default_domain = (
-            self._reauth_entry.data.get(CONF_DOMAIN)
-            if self._reauth_entry and self._reauth_entry.data.get(CONF_DOMAIN)
-            else _get_auth_domain_for_region(self.region)
+        reauth_data = self._reauth_entry.data if self._reauth_entry else {}
+        default_domain = reauth_data.get(CONF_DOMAIN) or _get_auth_domain_for_region(
+            self.region
+        )
+        default_include_vehicles = bool(reauth_data.get(CONF_INCLUDE_VEHICLES, True))
+        default_include_energysites = bool(
+            reauth_data.get(CONF_INCLUDE_ENERGYSITES, True)
         )
 
         schema = vol.Schema(
@@ -363,18 +392,30 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         mode=SelectSelectorMode.DROPDOWN,
                     )
                 ),
-                vol.Required(CONF_INCLUDE_VEHICLES, default=True): bool,
-                vol.Required(CONF_INCLUDE_ENERGYSITES, default=True): bool,
+                vol.Required(
+                    CONF_INCLUDE_VEHICLES, default=default_include_vehicles
+                ): bool,
+                vol.Required(
+                    CONF_INCLUDE_ENERGYSITES, default=default_include_energysites
+                ): bool,
             }
         )
 
         if api_proxy_enable:
-            # autofill fields if HTTP Proxy is running as addon
-            (
-                api_proxy_url,
-                api_proxy_cert,
-                client_id,
-            ) = await self._async_get_proxy_defaults()
+            api_proxy_url = reauth_data.get(CONF_API_PROXY_URL)
+            api_proxy_cert = reauth_data.get(CONF_API_PROXY_CERT)
+            client_id = reauth_data.get(CONF_CLIENT_ID)
+
+            if not (api_proxy_url and api_proxy_cert and client_id):
+                # autofill missing fields if HTTP Proxy is running as addon
+                (
+                    default_proxy_url,
+                    default_proxy_cert,
+                    default_client_id,
+                ) = await self._async_get_proxy_defaults()
+                api_proxy_url = api_proxy_url or default_proxy_url
+                api_proxy_cert = api_proxy_cert or default_proxy_cert
+                client_id = client_id or default_client_id
 
             schema = schema.extend(
                 {
