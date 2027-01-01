@@ -16,12 +16,14 @@ A fork of the [official Tesla integration](https://www.home-assistant.io/integra
 
 This is the successor to the core app which was removed due to Tesla login issues. Do not report issues to Home Assistant.
 
-To use the component, you will need an application to generate a Tesla refresh token:
+When adding the integration, you can choose one of three setup methods:
 
-- Android: [Tesla Tokens](https://play.google.com/store/apps/details?id=net.leveugle.teslatokens)
-- iOS: [Auth App for Tesla](https://apps.apple.com/us/app/auth-app-for-tesla/id1552058613)
-- TeslaFi: [Tesla v3 API Tokens](https://support.teslafi.com/en/communities/1/topics/16979-tesla-v3-api-tokens)
-- Chromium/Edge: [Chromium Tesla Token Generator](https://github.com/DoctorMcKay/chromium-tesla-token-generator)
+- **OAuth2 PKCE (Browser sign-in):** Built-in browser login supporting **Global (`auth.tesla.com`)** and **China Mainland (`auth.tesla.cn`)** regions—no third-party token app required.
+- **Manual Refresh Token** or **Fleet API Proxy (with Refresh Token):** Select Global, China Mainland, or enter a custom authentication domain. If you need a refresh token, you can generate one with:
+  - Android: [Tesla Tokens](https://play.google.com/store/apps/details?id=net.leveugle.teslatokens)
+  - iOS: [Auth App for Tesla](https://apps.apple.com/us/app/auth-app-for-tesla/id1552058613)
+  - TeslaFi: [Tesla v3 API Tokens](https://support.teslafi.com/en/communities/1/topics/16979-tesla-v3-api-tokens)
+  - Chromium/Edge: [Chromium Tesla Token Generator](https://github.com/DoctorMcKay/chromium-tesla-token-generator)
   {% if not installed %}
 
 ## Installation

@@ -2,20 +2,40 @@
   "config": {
     "abort": {
       "already_configured": "Account is already configured",
-      "reauth_successful": "Re-authentication was successful"
+      "reauth_successful": "Re-authentication was successful",
+      "wrong_account": "Signed in with a different Tesla account. Please sign in with the original account."
     },
     "error": {
       "already_configured": "Account is already configured",
       "cannot_connect": "Failed to connect",
-      "invalid_auth": "Invalid authentication"
+      "invalid_auth": "Invalid authentication",
+      "invalid_callback": "Invalid callback URL. Please paste the full redirected URL after signing in."
     },
     "step": {
       "user": {
+        "title": "Tesla - Choose Setup Method",
+        "description": "Select how you want to connect your Tesla account. Newer vehicles may require a Fleet API Proxy to send commands.",
+        "menu_options": {
+          "pkce_region": "OAuth2 PKCE (Browser sign-in)",
+          "manual_token": "Manual Refresh Token",
+          "proxy_credentials": "Fleet API Proxy (with Refresh Token)"
+        }
+      },
+      "pkce_region": {
+        "title": "Tesla - Select Region",
+        "description": "Select your Tesla account region to generate the sign-in link.",
         "data": {
-          "api_proxy_enable": "Use Fleet API Proxy"
+          "region": "Region"
+        }
+      },
+      "pkce_auth": {
+        "data": {
+          "callback_url": "Redirected callback URL",
+          "include_vehicles": "Include Vehicles",
+          "include_energysites": "Include Energy Sites"
         },
-        "description": "Newer vehicles may require an API Proxy.  If this applies to\r\n you, install the Tesla HTTP Proxy first.",
-        "title": "Tesla - Configuration"
+        "description": "1. Open the following link in your browser and sign in to your Tesla account:\n{auth_url}\n\n2. After signing in, you will be redirected to a blank page or \"Page Not Found\" page. This is normal.\n\n3. Copy the full URL from your browser's address bar and paste it below.\n\nVehicle(s) are forced awake for setup.",
+        "title": "Tesla - Sign in"
       },
       "credentials": {
         "data": {
@@ -23,6 +43,7 @@
           "password": "Password",
           "username": "Email",
           "token": "Refresh Token",
+          "domain": "Authentication Domain",
           "include_vehicles": "Include Vehicles",
           "include_energysites": "Include Energy Sites",
           "api_proxy_url": "Proxy URL",
@@ -31,6 +52,14 @@
         },
         "description": "Use 'Auth App for Tesla' on iOS or 'Tesla Tokens' on Android\r\n to create a refresh token and enter it below.\r\n Vehicle(s) are forced awake for setup.",
         "title": "Tesla - Configuration"
+      }
+    }
+  },
+  "selector": {
+    "region": {
+      "options": {
+        "global": "Global",
+        "cn": "China Mainland"
       }
     }
   },
