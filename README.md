@@ -16,12 +16,14 @@
 
 A fork of the previous official Tesla integration in Home Assistant which has been removed due to Tesla login issues. Do not report issues to Home Assistant.
 
-To use the component, you will need an application to generate a Tesla refresh token:
+When adding the integration, you can choose one of three setup methods:
 
-- Android: [Tesla Tokens](https://play.google.com/store/apps/details?id=net.leveugle.teslatokens)
-- iOS: [Auth App for Tesla](https://apps.apple.com/us/app/auth-app-for-tesla/id1552058613)
-- TeslaFi: [Tesla v3 API Tokens](https://support.teslafi.com/en/communities/1/topics/16979-tesla-v3-api-tokens)
-- Chromium/Edge: [Chromium Tesla Token Generator](https://github.com/DoctorMcKay/chromium-tesla-token-generator)
+- **OAuth2 PKCE (Browser sign-in):** Built-in browser login supporting **Global (`auth.tesla.com`)** and **China Mainland (`auth.tesla.cn`)** regions—no third-party token app required.
+- **Manual Refresh Token** or **Fleet API Proxy (with Refresh Token):** Select Global, China Mainland, or enter a custom authentication domain. If you need a refresh token, you can generate one with:
+  - Android: [Tesla Tokens](https://play.google.com/store/apps/details?id=net.leveugle.teslatokens)
+  - iOS: [Auth App for Tesla](https://apps.apple.com/us/app/auth-app-for-tesla/id1552058613)
+  - TeslaFi: [Tesla v3 API Tokens](https://support.teslafi.com/en/communities/1/topics/16979-tesla-v3-api-tokens)
+  - Chromium/Edge: [Chromium Tesla Token Generator](https://github.com/DoctorMcKay/chromium-tesla-token-generator)
 
 ## Installation
 
@@ -32,7 +34,7 @@ To use the component, you will need an application to generate a Tesla refresh t
 5. Download _all_ the files from the `custom_components/tesla_custom/` directory (folder) in this repository.
 6. Place the files you downloaded in the new directory (folder) you created.
 7. Restart Home Assistant.
-8. Add the integration: [![Add Integration][add-integration-badge]][add-integration] or in the HA UI go to "Settings" -> "Devices & Services" then click "+" and search for "Tesla Custom Integration".
+8. Add the integration: [![Add Integration][add-integration-badge]][add-integration] or in the HA UI go to "Settings" -> "Devices & Services" then click "+" and search for "Tesla Custom Integration". Follow the prompts to choose your setup method (OAuth2 PKCE, Manual Refresh Token, or Fleet API Proxy) and region/domain.
 9. For most vehicles, you will need to the Tesla Fleet API Proxy (see [below](#tesla-fleet-api-proxy)).
 
 Note: This integration will wake up your vehicle(s) during installation.
