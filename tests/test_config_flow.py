@@ -979,7 +979,10 @@ async def test_form_reauth_proxy_preserves_settings(hass):
     ) as mock_supervisor:
         result = await hass.config_entries.flow.async_init(
             DOMAIN,
-            context={"source": config_entries.SOURCE_REAUTH, "entry_id": entry.entry_id},
+            context={
+                "source": config_entries.SOURCE_REAUTH,
+                "entry_id": entry.entry_id,
+            },
             data={CONF_USERNAME: TEST_USERNAME},
         )
         await hass.async_block_till_done()
