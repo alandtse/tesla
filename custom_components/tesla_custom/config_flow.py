@@ -254,9 +254,7 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                                 )
                                 return self.async_abort(reason="reauth_successful")
 
-                            return self.async_create_entry(
-                                title=username, data=info
-                            )
+                            return self.async_create_entry(title=username, data=info)
 
         self._ensure_pkce_challenge(auth_domain)
         return self.async_show_form(

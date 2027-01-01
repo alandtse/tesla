@@ -814,9 +814,7 @@ async def test_form_oauth_pkce_errors(hass):
         )
     assert result_conn_err["type"] == "form"
     assert result_conn_err["errors"] == {"base": "cannot_connect"}
-    assert (
-        result_conn_err["description_placeholders"]["auth_url"] == initial_auth_url
-    )
+    assert result_conn_err["description_placeholders"]["auth_url"] == initial_auth_url
 
     with patch(
         "custom_components.tesla_custom.config_flow.async_exchange_oauth_code",
@@ -828,9 +826,7 @@ async def test_form_oauth_pkce_errors(hass):
         )
     assert result_auth_err["type"] == "form"
     assert result_auth_err["errors"] == {"base": "invalid_auth"}
-    assert (
-        result_auth_err["description_placeholders"]["auth_url"] != initial_auth_url
-    )
+    assert result_auth_err["description_placeholders"]["auth_url"] != initial_auth_url
 
 
 async def test_form_oauth_pkce_reauth(hass):

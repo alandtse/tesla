@@ -135,13 +135,9 @@ async def async_exchange_oauth_code(
     access_token = payload.get("access_token")
     refresh_token = payload.get("refresh_token")
     if not isinstance(access_token, str) or not access_token:
-        raise TeslaOAuthConnectionError(
-            "Token response missing valid access_token"
-        )
+        raise TeslaOAuthConnectionError("Token response missing valid access_token")
     if not isinstance(refresh_token, str) or not refresh_token:
-        raise TeslaOAuthConnectionError(
-            "Token response missing valid refresh_token"
-        )
+        raise TeslaOAuthConnectionError("Token response missing valid refresh_token")
 
     access_payload = decode_jwt_payload(access_token)
     id_token = payload.get("id_token")
