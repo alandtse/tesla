@@ -1117,7 +1117,14 @@ async def test_form_oauth_pkce_validate_cannot_connect_retries_without_reexchang
     assert result_ok["data"][CONF_CLIENT_ID] == OAUTH_CLIENT_ID
 
 
-async def test_form_reauth_credentials_updates_target_entry_when_case_differs(hass):
+@pytest.mark.parametrize(
+    "submitted_username",
+    ["user@example.com", "User@example.com"],
+)
+async def test_form_reauth_credentials_updates_target_entry_when_case_differs(
+    hass,
+    submitted_username,
+):
     """Test credential reauth updates the target entry when emails differ only by case."""
     first_entry = MockConfigEntry(
         domain=DOMAIN,
@@ -1169,7 +1176,7 @@ async def test_form_reauth_credentials_updates_target_entry_when_case_differs(ha
         result_done = await hass.config_entries.flow.async_configure(
             result["flow_id"],
             {
-                CONF_USERNAME: "user@example.com",
+                CONF_USERNAME: submitted_username,
                 CONF_TOKEN: "updated-second-token",
                 CONF_DOMAIN: AUTH_DOMAIN,
             },
@@ -1181,3 +1188,45 @@ async def test_form_reauth_credentials_updates_target_entry_when_case_differs(ha
     assert first_entry.data[CONF_TOKEN] == "first-token"
     assert second_entry.data[CONF_TOKEN] == "updated-second-token"
     mock_reload.assert_awaited_once_with(second_entry.entry_id)
+
+
+async def test_form_reauth_credentials_wrong_account(hass):
+    """Test credential reauth aborts with wrong_account for a different email."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title=TEST_USERNAME,
+        data={
+            CONF_USERNAME: TEST_USERNAME,
+            CONF_TOKEN: TEST_TOKEN,
+            CONF_DOMAIN: AUTH_DOMAIN,
+        },
+        options=None,
+    )
+    entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_REAUTH, "entry_id": entry.entry_id},
+        data={CONF_USERNAME: TEST_USERNAME},
+    )
+    await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"next_step_id": "manual_token"}
+    )
+
+    with patch(
+        "custom_components.tesla_custom.config_flow.TeslaAPI.connect"
+    ) as mock_connect:
+        result_done = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            {
+                CONF_USERNAME: "other-user@example.com",
+                CONF_TOKEN: "other-token",
+                CONF_DOMAIN: AUTH_DOMAIN,
+            },
+        )
+
+    mock_connect.assert_not_awaited()
+    assert result_done["type"] == "abort"
+    assert result_done["reason"] == "wrong_account"
+    assert entry.data[CONF_USERNAME] == TEST_USERNAME
+    assert entry.data[CONF_TOKEN] == TEST_TOKEN

@@ -304,11 +304,20 @@ class TeslaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         errors = {}
 
         if user_input is not None:
-            existing_entry = (
-                self._reauth_entry
-                if self.reauth and self._reauth_entry is not None
-                else self._async_entry_for_username(user_input[CONF_USERNAME])
-            )
+            submitted_username = user_input[CONF_USERNAME]
+            if self.reauth and self._reauth_entry is not None:
+                target_username = (
+                    self._reauth_entry.data.get(CONF_USERNAME) or self.username
+                )
+                if (
+                    isinstance(target_username, str)
+                    and isinstance(submitted_username, str)
+                    and submitted_username.lower() != target_username.lower()
+                ):
+                    return self.async_abort(reason="wrong_account")
+                existing_entry = self._reauth_entry
+            else:
+                existing_entry = self._async_entry_for_username(submitted_username)
             if existing_entry and not self.reauth:
                 return self.async_abort(reason="already_configured")
 
